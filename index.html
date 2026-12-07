@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Diagnostic médical</title>
+<style>
+:root{
+  --bg:#0c151f; --surface:#132130; --surface2:#1a2d40; --line:#26405a;
+  --text:#e9eff5; --muted:#8fa4b8; --accent:#6fd3c4; --accent-ink:#06211d;
+  --warn:#f2a65a; --ok:#6fd3c4; --bad:#f08a80;
+  --serif:Charter,"Bitstream Charter","Iowan Old Style",Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-padding-top:150px}
+body{background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);min-height:100vh;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hidden{display:none!important}
+
+/* En-tête */
+header{position:sticky;top:0;z-index:30;background:rgba(12,21,31,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top,0px) + 18px) 16px 16px}
+.wrap{max-width:760px;margin:0 auto;width:100%}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+.brand svg{flex:none}
+h1{font:600 1.6rem/1.2 var(--serif);letter-spacing:.2px}
+.sub{color:var(--muted);font-size:.9rem;margin-bottom:14px;max-width:62ch}
+.search{display:flex;gap:8px}
+.search input{flex:1;min-width:0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:13px 16px;font:inherit}
+.search input::placeholder{color:var(--muted)}
+.search input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(111,211,196,.18)}
+.btn-primary{background:var(--accent);color:var(--accent-ink);font-weight:700;border-radius:12px;padding:0 20px;display:flex;align-items:center;gap:8px}
+.btn-primary:hover{filter:brightness(1.08)}
+
+/* Navigation */
+nav{display:flex;gap:6px;margin:14px 0 4px;background:var(--surface);padding:5px;border-radius:12px;border:1px solid var(--line)}
+nav button{flex:1;padding:9px 8px;border-radius:9px;font-size:.9rem;font-weight:600;color:var(--muted);display:flex;gap:6px;align-items:center;justify-content:center}
+nav button:hover{color:var(--text);background:var(--surface2)}
+nav button.active{background:var(--surface2);color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+.count{background:var(--line);color:var(--text);border-radius:99px;font-size:.72rem;padding:0 7px;line-height:1.5}
+
+main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:20px 16px 56px}
+.status{color:var(--muted);font-size:.9rem;margin:2px 2px 14px}
+.status b{color:var(--text)}
+
+/* Carte d'accueil / états */
+.notice{background:var(--surface);border:1px dashed var(--line);border-radius:var(--r);padding:32px 24px;text-align:center;margin-top:12px}
+.notice p{color:var(--muted);font-size:.92rem}
+.notice strong{display:block;font:600 1.15rem var(--serif);margin-bottom:6px;color:var(--text)}
+.notice.err{border-color:var(--bad)}
+.notice.err strong{color:var(--bad)}
+.notice .btn-ghost{margin-top:16px}
+.loader{width:32px;height:32px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn-ghost{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px 16px;font-weight:600;font-size:.9rem}
+.btn-ghost:hover{border-color:var(--accent)}
+
+/* Cartes résultats */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 18px 16px;margin-bottom:12px;cursor:pointer;transition:border-color .15s,transform .15s}
+.card:hover{border-color:var(--accent)}
+.card-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.card h3{font:600 1.2rem/1.3 var(--serif)}
+.star{font-size:1.25rem;line-height:1;padding:6px 8px;border-radius:8px;color:var(--muted)}
+.star:hover{background:var(--surface2)}
+.star.on{color:var(--warn)}
+.meter{display:flex;align-items:center;gap:10px;margin:12px 0 10px}
+.bar{flex:1;height:6px;background:var(--surface2);border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:9px}
+.bar i.mid{background:var(--warn)}
+.pct{font-size:.85rem;font-weight:700;min-width:5.5em;text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:rgba(111,211,196,.12);color:var(--accent);border:1px solid rgba(111,211,196,.3);border-radius:99px;padding:1px 10px;font-size:.8rem}
+.card-foot{margin-top:12px;color:var(--muted);font-size:.85rem}
+.fav-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.fav-row h3{font-size:1.1rem}
+.fav-row span{color:var(--muted);font-size:.85rem}
+
+/* Modale */
+.overlay{position:fixed;inset:0;background:rgba(3,8,14,.72);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:var(--bg);border:1px solid var(--line);border-radius:18px;width:100%;max-width:720px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.m-head{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line);background:var(--surface);border-radius:18px 18px 0 0}
+.m-head h2{font:600 1.3rem/1.25 var(--serif);flex:1}
+.icon-btn{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:1.25rem;background:var(--surface2);color:var(--muted)}
+.icon-btn:hover{color:var(--text)}
+.icon-btn.on{color:var(--warn)}
+.m-bar{display:flex;justify-content:space-between;align-items:center;padding:8px 18px;border-bottom:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+.m-bar button{padding:5px 12px;border-radius:8px;background:var(--surface2);font-weight:600;color:var(--text)}
+.m-bar button:disabled{opacity:.35;cursor:default}
+.m-body{overflow-y:auto;padding:8px 18px 24px;overscroll-behavior:contain}
+
+/* Sections du détail */
+details{border-bottom:1px solid var(--line);padding:4px 0}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 0;font:600 1.05rem var(--serif)}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:4px;height:20px;border-radius:2px;background:var(--c,var(--accent))}
+summary::after{content:"+";margin-left:auto;color:var(--muted);font:400 1.3rem var(--sans)}
+details[open] summary::after{content:"–"}
+.sec{padding:0 0 14px 14px;font-size:.95rem}
+.sec p{margin:5px 0;max-width:72ch}
+.sec .k{font-weight:700;color:#cfe3f5}
+.sec .grp{margin-top:10px;font-weight:700;color:#b9d3ea}
+.sec .nest{border-left:1px solid var(--line);margin-left:4px;padding-left:12px}
+.hl{background:rgba(242,166,90,.2);color:var(--warn);font-weight:700;border-radius:4px;padding:0 3px}
+.link{display:inline-block;margin:4px 0;padding:5px 14px;border-radius:9px;background:var(--surface2);border:1px solid var(--line);color:var(--accent);font-size:.85rem;font-weight:600;text-decoration:none}
+.link:hover{border-color:var(--accent)}
+
+/* Quiz */
+.quiz{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px;max-width:560px;margin:0 auto}
+.q-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.score{font-weight:700;color:var(--accent)}
+.q-text{font:600 1.2rem/1.4 var(--serif);margin-bottom:18px}
+.q-text em{color:var(--warn);font-style:normal}
+.choice{display:block;width:100%;text-align:left;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:13px 16px;margin-bottom:8px;font-weight:500}
+.choice:hover{border-color:var(--accent)}
+.skip{display:block;margin:8px auto 0;color:var(--muted);font-size:.88rem;padding:6px 12px}
+.skip:hover{color:var(--text)}
+.verdict{border-radius:12px;padding:14px 16px;font-weight:700;margin-bottom:12px}
+.verdict.good{background:rgba(111,211,196,.14);color:var(--ok);border:1px solid rgba(111,211,196,.4)}
+.verdict.bad{background:rgba(240,138,128,.12);color:var(--bad);border:1px solid rgba(240,138,128,.4)}
+.answer{color:var(--muted);margin-bottom:16px}
+.answer b{color:var(--text)}
+
+@media (max-width:560px){
+  h1{font-size:1.35rem}
+  .overlay{align-items:flex-end;padding:0}
+  .modal{max-height:92vh;border-radius:18px 18px 0 0;border-bottom:0}
+  nav button span.lbl{font-size:.85rem}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#132130" stroke="#26405a"/><path d="M4 18h6l3-8 5 15 3-9 2 2h7" stroke="#6fd3c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1>Diagnostic médical</h1>
+    </div>
+    <p class="sub">Saisissez les signes cliniques, antécédents ou examens, séparés par des virgules. Évitez les articles.</p>
+    <div class="search">
+      <input type="search" id="search-input" placeholder="Ex : fièvre, toux, fatigue, douleur" autocomplete="off" aria-label="Éléments du diagnostic" />
+      <button id="search-btn" class="btn-primary" aria-label="Rechercher">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span>Chercher</span>
+      </button>
+    </div>
+    <nav aria-label="Navigation">
+      <button id="home-btn" class="active"><span class="lbl">Recherche</span></button>
+      <button id="fav-view-btn"><span class="lbl">Favoris</span><span class="count" id="fav-count">0</span></button>
+      <button id="quiz-view-btn"><span class="lbl">Quiz</span></button>
+      <button id="reset-btn" title="Tout réinitialiser"><span class="lbl">Réinitialiser</span></button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section id="main-view">
+    <div id="welcome-card" class="notice">
+      <div class="loader"></div>
+      <p>Chargement de <span style="font-family:monospace">medical_data.json</span>…</p>
+    </div>
+    <div id="status" class="status hidden"></div>
+    <div id="results-container"></div>
+  </section>
+
+  <section id="quiz-view" class="quiz hidden">
+    <div class="q-head">
+      <button id="quiz-back-btn" class="btn-ghost">← Retour</button>
+      <span id="quiz-score" class="score">Score : 0/0</span>
+    </div>
+    <div id="quiz-box"></div>
+  </section>
+</main>
+
+<div id="detail-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <div class="m-head">
+      <h2 id="modal-title">Pathologie</h2>
+      <button id="modal-fav-btn" class="icon-btn" aria-label="Ajouter aux favoris">☆</button>
+      <button id="modal-close-btn" class="icon-btn" aria-label="Fermer">&times;</button>
+    </div>
+    <div class="m-bar" id="modal-nav-arrows">
+      <button id="modal-prev-btn">← Précédent</button>
+      <span id="modal-counter">1/1</span>
+      <button id="modal-next-btn">Suivant →</button>
+    </div>
+    <div id="modal-body" class="m-body"></div>
+  </div>
+</div>
+
+<script>
+let PATHOLOGIES = {};
+let favorites = [];
+try { favorites = JSON.parse(localStorage.getItem('diagnostic_favoris')) || []; } catch (e) {}
+let currentResults = [];
+let currentResultIndex = 0;
+
+const SECTION_CONFIG = {
+  identite:            { titre: "Identité et épidémiologie",  c: "#6fb7f2" },
+  symptomes:           { titre: "Symptômes",                  c: "#f08a80" },
+  antecedents:         { titre: "Antécédents",                c: "#f2c35a" },
+  comorbidite:         { titre: "Comorbidités",               c: "#b39df5" },
+  etiologie:           { titre: "Étiologie",                  c: "#5cc8e8" },
+  examen_physique:     { titre: "Examen physique",            c: "#6fb7f2" },
+  examen_paraclinique: { titre: "Examens paracliniques",      c: "#6fd3c4" },
+  traitement:          { titre: "Traitement",                 c: "#f2a65a" },
+  surveillance:        { titre: "Surveillance et pronostic",  c: "#b39df5" },
+  complications:       { titre: "Complications",              c: "#f08a80" },
+  hypotheses_diagnostiques: { titre: "Hypothèses diagnostiques", c: "#8fa4b8" }
+};
+
+let quizScore = 0, quizTotal = 0, quizCorrectAnswer = "";
+const $ = id => document.getElementById(id);
+
+/* --- Utilitaires --- */
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function normalize(text) {
+  return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+}
+function collectAllText(value) {
+  if (typeof value === 'string') return [value];
+  let texts = [];
+  if (typeof value === 'object' && value !== null) {
+    for (let k in value) { texts.push(k); texts = texts.concat(collectAllText(value[k])); }
+  }
+  return texts;
+}
+function highlightText(text, terms) {
+  let result = esc(text);
+  if (!terms || !terms.length || !text) return result;
+  [...terms].sort((a, b) => b.length - a.length).forEach(term => {
+    if (!term.trim()) return;
+    const safe = esc(term).replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+    result = result.replace(new RegExp(`(${safe})(?![^<]*>)`, 'gi'), '<span class="hl">$1</span>');
+  });
+  return result;
+}
+function setNav(active) {
+  ['home-btn', 'fav-view-btn', 'quiz-view-btn'].forEach(id => $(id).classList.toggle('active', id === active));
+}
+function updateFavCount() { $('fav-count').innerText = favorites.length; }
+function setStatus(html) {
+  const s = $('status');
+  s.innerHTML = html;
+  s.classList.toggle('hidden', !html);
+}
+
+/* --- Chargement du JSON --- */
+function loadJSON() {
+  const welcome = $('welcome-card');
+  fetch('medical_data.json?t=' + Date.now())
+    .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status} - ${res.statusText}`); return res.json(); })
+    .then(data => {
+      if (!data.PATHOLOGIES) throw new Error("Clé 'PATHOLOGIES' manquante dans le fichier JSON.");
+      PATHOLOGIES = data.PATHOLOGIES;
+      showReady();
+    })
+    .catch(err => {
+      console.error('Erreur de chargement du JSON:', err);
+      welcome.className = 'notice err';
+      welcome.innerHTML = `
+        <strong>Impossible de charger medical_data.json</strong>
+        <p>Vérifiez que le fichier est dans le même dossier que cette page.</p>
+        <p style="margin-top:6px;font-size:.8rem">Erreur : ${esc(err.message)}</p>
+        <button id="retry-load-btn" class="btn-ghost">Réessayer</button>`;
+      $('retry-load-btn').addEventListener('click', () => {
+        welcome.className = 'notice';
+        welcome.innerHTML = `<div class="loader"></div><p>Chargement…</p>`;
+        loadJSON();
+      });
+    });
+}
+function showReady() {
+  const w = $('welcome-card');
+  w.className = 'notice';
+  w.classList.remove('hidden');
+  w.innerHTML = `<strong>${Object.keys(PATHOLOGIES).length} pathologies prêtes</strong>
+    <p>Lancez une recherche ci-dessus, ou entraînez-vous avec le quiz.</p>`;
+}
+
+/* --- Recherche --- */
+function searchPathologies(query) {
+  const terms = query.split(',').map(t => t.trim()).filter(Boolean);
+  if (!terms.length) return [];
+  const results = [];
+  for (let name in PATHOLOGIES) {
+    const data = PATHOLOGIES[name];
+    const allText = normalize(name + " " + collectAllText(data).join(" "));
+    const matched = terms.filter(t => allText.includes(normalize(t)));
+    if (matched.length) results.push({ name, data, score: matched.length / terms.length, matched, total: terms.length });
+  }
+  return results.sort((a, b) => b.score - a.score);
+}
+
+$('search-btn').addEventListener('click', executeSearch);
+$('search-input').addEventListener('keydown', e => { if (e.key === 'Enter') executeSearch(); });
+
+function executeSearch() {
+  showView('main');
+  const query = $('search-input').value;
+  if (!query.trim()) return;
+  currentResults = searchPathologies(query);
+  setNav('home-btn');
+  renderResultsList(query);
+}
+
+function renderResultsList(query) {
+  const container = $('results-container');
+  $('welcome-card').classList.add('hidden');
+  container.innerHTML = "";
+
+  if (!currentResults.length) {
+    setStatus("");
+    container.innerHTML = `<div class="notice err"><strong>Aucun résultat</strong><p>Essayez des termes plus courts ou un seul élément à la fois.</p></div>`;
+    return;
+  }
+  const n = currentResults.length;
+  setStatus(`<b>${n}</b> pathologie${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''}, classée${n > 1 ? 's' : ''} par correspondance`);
+
+  currentResults.forEach((r, idx) => {
+    const isFav = favorites.includes(r.name);
+    const pct = Math.round(r.score * 100);
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.tabIndex = 0;
+    card.innerHTML = `
+      <div class="card-top">
+        <h3>${esc(r.name)}</h3>
+        <button class="star ${isFav ? 'on' : ''}" aria-label="${isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${isFav ? '★' : '☆'}</button>
+      </div>
+      <div class="meter">
+        <div class="bar"><i class="${pct > 70 ? '' : 'mid'}" style="width:${pct}%"></i></div>
+        <span class="pct" style="color:${pct > 70 ? 'var(--ok)' : 'var(--warn)'}">${r.matched.length}/${r.total} · ${pct}%</span>
+      </div>
+      <div class="chips">${r.matched.map(m => `<span class="chip">${esc(m)}</span>`).join('')}</div>
+      <p class="card-foot">Voir le détail</p>`;
+    card.querySelector('.star').addEventListener('click', e => {
+      e.stopPropagation();
+      toggleFavorite(r.name);
+      renderResultsList(query);
+    });
+    card.addEventListener('click', () => openDetailModal(idx));
+    card.addEventListener('keydown', e => { if (e.key === 'Enter') openDetailModal(idx); });
+    container.appendChild(card);
+  });
+}
+
+/* --- Favoris --- */
+function toggleFavorite(name) {
+  favorites = favorites.includes(name) ? favorites.filter(f => f !== name) : [...favorites, name];
+  try { localStorage.setItem('diagnostic_favoris', JSON.stringify(favorites)); } catch (e) {}
+  updateFavCount();
+}
+
+$('fav-view-btn').addEventListener('click', showFavorites);
+function showFavorites() {
+  showView('main');
+  setNav('fav-view-btn');
+  $('welcome-card').classList.add('hidden');
+  const container = $('results-container');
+  container.innerHTML = "";
+
+  currentResults = favorites.filter(n => PATHOLOGIES[n]).map(name => ({ name, data: PATHOLOGIES[name], score: 1, matched: [], total: 0 }));
+  if (!currentResults.length) {
+    setStatus("");
+    container.innerHTML = `<div class="notice"><strong>Aucun favori</strong><p>Touchez l'étoile d'une pathologie pour la retrouver ici.</p></div>`;
+    return;
+  }
+  setStatus(`<b>${currentResults.length}</b> favori${currentResults.length > 1 ? 's' : ''}`);
+  currentResults.forEach((r, idx) => {
+    const card = document.createElement('article');
+    card.className = 'card fav-row';
+    card.tabIndex = 0;
+    card.innerHTML = `<h3>${esc(r.name)}</h3><span>Voir le détail</span>`;
+    card.addEventListener('click', () => openDetailModal(idx));
+    card.addEventListener('keydown', e => { if (e.key === 'Enter') openDetailModal(idx); });
+    container.appendChild(card);
+  });
+}
+
+/* --- Détail (rendu récursif) --- */
+function linkHTML(url) {
+  const u = url.trim();
+  return `<a class="link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Ouvrir le lien</a>`;
+}
+function generateHTMLForValue(value, terms, depth = 0) {
+  let html = "";
+  if (typeof value === 'string') {
+    return value.trim().startsWith('http') ? linkHTML(value) : `<p>${highlightText(value, terms)}</p>`;
+  }
+  if (typeof value === 'object' && value !== null) {
+    for (let key in value) {
+      const val = value[key];
+      if (typeof val === 'string') {
+        if (val.trim().startsWith('http')) {
+          html += `<p><span class="k">${highlightText(key, terms)}</span></p>${linkHTML(val)}`;
+        } else {
+          html += `<p><span class="k">${highlightText(key, terms)}</span> : ${highlightText(val, terms)}</p>`;
+        }
+      } else {
+        html += `<p class="grp">${highlightText(key, terms)}</p><div class="nest">${generateHTMLForValue(val, terms, depth + 1)}</div>`;
+      }
+    }
+  }
+  return html;
+}
+
+function openDetailModal(index) {
+  currentResultIndex = index;
+  const r = currentResults[index];
+  if (!r) return;
+
+  $('modal-title').innerText = r.name;
+  const fav = favorites.includes(r.name);
+  const fb = $('modal-fav-btn');
+  fb.innerText = fav ? '★' : '☆';
+  fb.classList.toggle('on', fav);
+  fb.setAttribute('aria-label', fav ? 'Retirer des favoris' : 'Ajouter aux favoris');
+
+  const multi = currentResults.length > 1;
+  $('modal-nav-arrows').classList.toggle('hidden', !multi);
+  $('modal-counter').innerText = `${index + 1} / ${currentResults.length}`;
+  $('modal-prev-btn').disabled = index === 0;
+  $('modal-next-btn').disabled = index === currentResults.length - 1;
+
+  const body = $('modal-body');
+  body.innerHTML = "";
+  for (let key in SECTION_CONFIG) {
+    if (!(key in r.data)) continue;
+    const cfg = SECTION_CONFIG[key];
+    const d = document.createElement('details');
+    d.open = true;
+    d.style.setProperty('--c', cfg.c);
+    d.innerHTML = `<summary>${cfg.titre}</summary><div class="sec">${generateHTMLForValue(r.data[key], r.matched)}</div>`;
+    body.appendChild(d);
+  }
+  body.scrollTop = 0;
+  $('detail-modal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal() {
+  $('detail-modal').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+
+$('modal-close-btn').addEventListener('click', closeModal);
+$('detail-modal').addEventListener('click', e => { if (e.target.id === 'detail-modal') closeModal(); });
+$('modal-prev-btn').addEventListener('click', () => { if (currentResultIndex > 0) openDetailModal(currentResultIndex - 1); });
+$('modal-next-btn').addEventListener('click', () => { if (currentResultIndex < currentResults.length - 1) openDetailModal(currentResultIndex + 1); });
+$('modal-fav-btn').addEventListener('click', () => {
+  toggleFavorite(currentResults[currentResultIndex].name);
+  openDetailModal(currentResultIndex);
+  if (!$('main-view').classList.contains('hidden') && $('fav-view-btn').classList.contains('active')) return;
+  if (!$('main-view').classList.contains('hidden')) renderResultsList($('search-input').value);
+});
+document.addEventListener('keydown', e => {
+  if ($('detail-modal').classList.contains('hidden')) return;
+  if (e.key === 'Escape') closeModal();
+  if (e.key === 'ArrowLeft' && currentResultIndex > 0) openDetailModal(currentResultIndex - 1);
+  if (e.key === 'ArrowRight' && currentResultIndex < currentResults.length - 1) openDetailModal(currentResultIndex + 1);
+});
+
+/* --- Quiz --- */
+$('quiz-view-btn').addEventListener('click', () => {
+  showView('quiz');
+  setNav('quiz-view-btn');
+  quizScore = 0; quizTotal = 0;
+  $('quiz-score').innerText = 'Score : 0/0';
+  generateQuizQuestion();
+});
+$('quiz-back-btn').addEventListener('click', () => { showView('main'); setNav('home-btn'); });
+
+function generateQuizQuestion(tries = 0) {
+  const box = $('quiz-box');
+  box.innerHTML = "";
+  const names = Object.keys(PATHOLOGIES);
+  if (!names.length) {
+    box.innerHTML = `<div class="verdict bad">Aucune pathologie chargée.</div>`;
+    return;
+  }
+  const correct = names[Math.floor(Math.random() * names.length)];
+  const symptoms = Object.keys(PATHOLOGIES[correct].symptomes || {});
+  if (!symptoms.length) {
+    if (tries > 50) { box.innerHTML = `<div class="verdict bad">Aucun symptôme disponible pour le quiz.</div>`; return; }
+    return generateQuizQuestion(tries + 1);
+  }
+  const symptom = symptoms[Math.floor(Math.random() * symptoms.length)];
+  quizCorrectAnswer = correct;
+
+  const q = document.createElement('p');
+  q.className = 'q-text';
+  q.innerHTML = `À quelle pathologie appartient le symptôme <em>${esc(symptom)}</em> ?`;
+  box.appendChild(q);
+
+  const wrong = names.filter(n => n !== correct).sort(() => 0.5 - Math.random()).slice(0, 3);
+  [correct, ...wrong].sort(() => 0.5 - Math.random()).forEach(choice => {
+    const b = document.createElement('button');
+    b.className = 'choice';
+    b.innerText = choice;
+    b.addEventListener('click', () => checkQuizAnswer(choice));
+    box.appendChild(b);
+  });
+  const skip = document.createElement('button');
+  skip.className = 'skip';
+  skip.innerText = 'Passer cette question';
+  skip.addEventListener('click', () => generateQuizQuestion());
+  box.appendChild(skip);
+}
+
+function checkQuizAnswer(chosen) {
+  quizTotal++;
+  const ok = chosen === quizCorrectAnswer;
+  if (ok) quizScore++;
+  $('quiz-score').innerText = `Score : ${quizScore}/${quizTotal}`;
+  $('quiz-box').innerHTML = `
+    <div class="verdict ${ok ? 'good' : 'bad'}">${ok ? 'Bonne réponse' : 'Mauvaise réponse'}</div>
+    <p class="answer">La bonne réponse était <b>${esc(quizCorrectAnswer)}</b>.</p>
+    <button id="quiz-next-btn" class="btn-primary" style="width:100%;padding:12px">Question suivante</button>`;
+  $('quiz-next-btn').addEventListener('click', () => generateQuizQuestion());
+  $('quiz-next-btn').focus();
+}
+
+/* --- Réinitialisation & vues --- */
+$('home-btn').addEventListener('click', () => { showView('main'); setNav('home-btn'); });
+$('reset-btn').addEventListener('click', () => {
+  $('search-input').value = "";
+  currentResults = [];
+  showView('main');
+  setNav('home-btn');
+  setStatus("");
+  $('results-container').innerHTML = "";
+  const w = $('welcome-card');
+  w.classList.remove('hidden');
+  if (Object.keys(PATHOLOGIES).length) showReady();
+  else { w.className = 'notice'; w.innerHTML = `<div class="loader"></div><p>Chargement…</p>`; loadJSON(); }
+});
+
+function showView(view) {
+  $('main-view').classList.toggle('hidden', view !== 'main');
+  $('quiz-view').classList.toggle('hidden', view === 'main');
+}
+
+updateFavCount();
+loadJSON();
+</script>
+</body>
+</html>
